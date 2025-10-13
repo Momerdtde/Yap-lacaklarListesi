@@ -157,6 +157,7 @@
             addDoc, 
             onSnapshot, 
             doc, 
+            getDoc,
             updateDoc, 
             deleteDoc,
             serverTimestamp
@@ -378,7 +379,7 @@
         });
 
         // Task List Actions (Toggle, Edit, Delete)
-        document.getElementById('tasks-view').addEventListener('click', (e) => {
+        document.getElementById('tasks-view').addEventListener('click', async (e) => {
             const taskItem = e.target.closest('.task-item');
             if (!taskItem || !userId) return;
 
@@ -391,13 +392,13 @@
                 showConfirmationModal(taskId, 'toggleComplete', e.target.checked);
                 e.target.checked = !e.target.checked; // Revert visually until confirmed
             } else if (isEditBtn) {
-                // Fetch the specific doc data to populate the modal
-                const task = { 
-                    id: taskId, 
-                    title: taskItem.querySelector('p.truncate').textContent,
-                    // Details are not available here, would need another read or to be stored on element
-                };
-                showModal(task); // Simplified showModal
+                const taskDocRef = doc(db, `artifacts/${appId}/users/${userId}/tasks`, taskId);
+                const docSnap = await getDoc(taskDocRef);
+                if (docSnap.exists()) {
+                    showModal({ id: docSnap.id, ...docSnap.data() });
+                } else {
+                    console.error("Görev bulunamadı!");
+                }
             } else if (isDeleteBtn) {
                 showConfirmationModal(taskId, 'delete');
             }
@@ -406,30 +407,37 @@
         // --- UTILITY & UI FUNCTIONS ---
         // (Icon Picker, Modals, Tabs, etc. - mostly unchanged but adapted for Firestore)
         const renderIconPicker = (containerId, onSelectCallback, defaultIcon) => {
-             const container = document.getElementById(containerId);
-             container.innerHTML = '';
-             ICONS.forEach(icon => {
-                 const button = document.createElement('button');
-                 button.type = 'button';
-                 button.innerHTML = icon;
-                 button.className = 'p-2 rounded-lg hover:bg-gray-600 transition icon-picker-button';
-                 if (icon === defaultIcon) button.classList.add('selected');
-                 button.addEventListener('click', () => {
-                     onSelectCallback(icon);
-                     container.querySelectorAll('.icon-picker-button').forEach(btn => btn.classList.remove('selected'));
-                     button.classList.add('selected');
-                 });
-                 container.appendChild(button);
-             });
+            const container = document.getElementById(containerId);
+            container.innerHTML = '';
+            ICONS.forEach(icon => {
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.innerHTML = icon;
+                button.className = 'p-2 rounded-lg hover:bg-gray-600 transition icon-picker-button';
+                if (icon === defaultIcon) button.classList.add('selected');
+                button.addEventListener('click', () => {
+                    onSelectCallback(icon);
+                    container.querySelectorAll('.icon-picker-button').forEach(btn => btn.classList.remove('selected'));
+                    button.classList.add('selected');
+                });
+                container.appendChild(button);
+            });
         };
+        
         renderIconPicker('icon-picker', icon => selectedIcon = icon, ICONS[0]);
         renderIconPicker('edit-icon-picker', icon => selectedEditIcon = icon, ICONS[0]);
         
         const showModal = (task) => {
             document.getElementById('edit-task-id').value = task.id;
             document.getElementById('edit-task-title').value = task.title;
-            // For simplicity, details are not pre-filled as they aren't on the element
-            document.getElementById('edit-task-details').value = ''; 
+            document.getElementById('edit-task-details').value = task.details || '';
+            selectedEditIcon = task.icon || ICONS[0];
+            
+            const editIconPicker = document.getElementById('edit-icon-picker');
+            editIconPicker.querySelectorAll('.icon-picker-button').forEach(btn => {
+                btn.classList.toggle('selected', btn.innerHTML === selectedEditIcon);
+            });
+
             modal.classList.remove('hidden');
         };
         const hideModal = () => modal.classList.add('hidden');
@@ -473,5 +481,4 @@
     </script>
 </body>
 </html>
-
 
