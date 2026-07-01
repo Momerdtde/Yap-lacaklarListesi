@@ -216,7 +216,6 @@
         const authContainer = document.getElementById('auth-container');
         const appContainer = document.getElementById('app-container');
         const userEmailEl = document.getElementById('user-email');
-        // Add other elements as before
         const todoList = document.getElementById('todo-list');
         const completedList = document.getElementById('completed-list');
         const modal = document.getElementById('task-modal');
@@ -313,7 +312,33 @@
                 taskElement.dataset.id = task.id;
 
                 const list = task.completed ? completedList : todoList;
-                const taskDate = task.createdAt?.toDate().toLocaleString('tr-TR', { dateStyle: 'medium', timeStyle: 'short' }) || 'Tarih yok';
+                
+                // Tarih formatlama işlemleri
+                const createdDateStr = task.createdAt?.toDate ? task.createdAt.toDate().toLocaleString('tr-TR', { dateStyle: 'medium', timeStyle: 'short' }) : 'Tarih yok';
+                let dateHTML = '';
+
+                if (task.completed) {
+                    const completedDateStr = task.completedAt?.toDate ? task.completedAt.toDate().toLocaleString('tr-TR', { dateStyle: 'medium', timeStyle: 'short' }) : 'Tamamlanma tarihi yok';
+                    dateHTML = `
+                        <div class="text-xs text-gray-400 mt-1 space-y-1">
+                            <div class="flex items-center gap-1.5">
+                                <span class="w-2 h-2 rounded-full bg-teal-500 inline-block"></span>
+                                <span>Ekleme: ${createdDateStr}</span>
+                            </div>
+                            <div class="flex items-center gap-1.5">
+                                <span class="w-2 h-2 rounded-full bg-indigo-500 inline-block"></span>
+                                <span class="font-semibold text-indigo-300">Tamamlama: ${completedDateStr}</span>
+                            </div>
+                        </div>
+                    `;
+                } else {
+                    dateHTML = `
+                        <div class="text-xs text-gray-400 mt-1 flex items-center gap-1.5">
+                            <span class="w-2 h-2 rounded-full bg-teal-500 inline-block"></span>
+                            <span>Ekleme: ${createdDateStr}</span>
+                        </div>
+                    `;
+                }
 
                 taskElement.innerHTML = `
                     <div class="flex items-center gap-4 flex-grow min-w-0">
@@ -323,7 +348,7 @@
                                <div class="flex-shrink-0 text-gray-400">${task.icon || ICONS[0]}</div>
                                <p class="${task.completed ? 'completed-task' : 'text-gray-100'} truncate">${task.title}</p>
                            </div>
-                           <p class="text-xs text-gray-500 mt-1">${taskDate}</p>
+                           ${dateHTML}
                         </div>
                     </div>
                     <div class="flex items-center flex-shrink-0 ml-2">
@@ -405,7 +430,6 @@
         });
 
         // --- UTILITY & UI FUNCTIONS ---
-        // (Icon Picker, Modals, Tabs, etc. - mostly unchanged but adapted for Firestore)
         const renderIconPicker = (containerId, onSelectCallback, defaultIcon) => {
             const container = document.getElementById(containerId);
             container.innerHTML = '';
@@ -462,7 +486,10 @@
             if (action === 'delete') {
                 await deleteDoc(taskDocRef);
             } else if (action === 'toggleComplete') {
-                await updateDoc(taskDocRef, { completed: status });
+                await updateDoc(taskDocRef, { 
+                    completed: status,
+                    completedAt: status ? serverTimestamp() : null
+                });
             }
             hideConfirmationModal();
         });
@@ -481,4 +508,3 @@
     </script>
 </body>
 </html>
-
